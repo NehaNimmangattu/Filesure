@@ -1,66 +1,56 @@
 # FileSure Company Registry Dashboard
 
-A powerful full-stack company registry dashboard built for the **FileSure Tech Operations & Support Intern** assignment. This project includes a data ingestion pipeline, a Node.js REST API, and a premium frontend interface for real-time company data exploration.
+A full-stack company registry dashboard built for the **FileSure Tech Operations & Support Intern** assignment. This project handles data ingestion, REST API development, and a frontend dashboard for exploration.
 
 ---
 
 ## 🏗️ Project Architecture
 
-- **Data Ingestion (Python)**: Uses `Pandas` for vectorized data cleaning and `PyMongo` for ingestion. Handles multiple date formats, currency sanitization, and email structure validation.
-- **Backend API (Node.js)**: An `Express` server with `Mongoose` schema management. Supports paginated search, record-level fetching, and aggregate statistics.
-- **Frontend Dashboard (Vanilla JS)**: A state-of-the-art dark-mode dashboard with glassmorphism design, debounced search, and responsive layout.
+- **Ingestion Pipeline (Python)**: Cleans `data/companies.csv` using Pandas. Sanitizes currency, normalizes dates, and validates emails (adds an `is_email_valid` flag without removing records).
+- **Backend API (Node.js)**: Express/Mongoose server. Provides filtered searching (status, state, name, CIN) and summary statistics.
+- **Frontend Dashboard (Vanilla JS)**: A responsive dark-mode portal for visual data analysis.
 
 ---
 
 ## 🚀 Setup Instructions
 
-### 1. MongoDB Connection
-Ensure MongoDB is installed and running on your local machine.
-- **Default Connection**: `mongodb://localhost:27017`
-- **Database Name**: `filesure_db`
-- No further configuration is required as both the backend and ingestion script use the same default URI.
+### 1. Database
+- Ensure MongoDB is running locally on `localhost:27017`.
+- No database manual setup is required (handled by scripts).
 
-### 2. Run Data Ingestion (Python)
-This script cleans the `data/companies.csv` and loads it into MongoDB.
+### 2. Run Data Ingestion
+Processes and loads the CSV into MongoDB.
 ```bash
-# Install dependencies
 py -m pip install pandas pymongo
-
-# Run Ingestion
 py data/ingest.py
 ```
 
-### 3. Run Backend API (Node.js)
+### 3. Run Backend API
 ```bash
 cd backend
 npm install
 npm start
 ```
-The server will start on `http://localhost:3000`.
+*Note: Ensure port 3000 is available.*
 
-### 4. Open Frontend Dashboard
-Simply open the following file in any browser (Chrome recommended):
+### 4. Run Frontend
+Open the following file in your browser:
 `frontend/index.html`
 
 ---
 
 ## 📡 API Endpoints
 
-- **`GET /companies`**: Search and discover company records.
-  - **Params**: `search` (Search by CIN or Name), `page`, `limit`.
-- **`GET /companies/:id`**: Fetch a single company record by its CIN.
-- **`GET /companies/summary`**: Get real-time statistics (Active vs. Total counts).
+- **`GET /companies`**: Supports filters for `search`, `status`, `state`, `page`, and `limit`.
+- **`GET /companies/:id`**: Fetch specific company by its CIN.
+- **`GET /companies/summary`**: Returns total counts grouped by every status found in the database.
 
 ---
 
-## ✨ Assumptions & Edge Cases Handled
+## ✨ Features Handled
 
-- **Malformed Emails**: Cleaned trailing dots (e.g., `outlook.com..`) and removed spaces within addresses (e.g., `contact @ company.com`).
-- **Currency Sanitization**: Correctly parses symbols (`₹`, `Rs.`) and commas before processing paid-up capital as a numeric value.
-- **Date Inconsistency**: Implemented a multi-format date parser capable of handling `DD-MM-YYYY`, `MM/DD-YYYY`, and `YYYY/MM/DD` formats simultaneously.
-- **Incomplete Records**: Skipped records without a `CIN` to ensure data integrity, as `CIN` is the unique identifier for the registry.
-
----
-
-## 👨‍💻 Intern Q&A Summary
-*A full technical explanation of the schema design, Python cleaning decisions, and API structure can be found in the attached INTERN_QA.md file.*
+- **Robust Date Cleaning**: Standardizes multiple date formats (`DD-MM-YYYY`, `MM/DD/YYYY`, `YYYY/MM/DD`).
+- **Currency Normalization**: Strips `₹` and `Rs.` to store capital as a numeric float.
+- **Email Validation**: Tags emails as valid/invalid based on standard RFC structures but preserves all records.
+- **Fail-Safe Search**: Status and state filters are case-insensitive and support partial matches.
+- **DB Connection Handling**: The API returns a clear error if MongoDB is disconnected.

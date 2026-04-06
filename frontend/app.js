@@ -3,10 +3,14 @@ const API_BASE_URL = 'http://localhost:3000';
 let currentPage = 1;
 const limit = 10;
 let searchQuery = '';
+let statusFilter = '';
+let stateFilter = '';
 
 // DOM Elements
 const tbody = document.getElementById('company-tbody');
 const searchInput = document.getElementById('search-input');
+const statusSelector = document.getElementById('status-filter');
+const stateInput = document.getElementById('state-filter');
 const prevBtn = document.getElementById('prev-page');
 const nextBtn = document.getElementById('next-page');
 const totalResults = document.getElementById('total-results');
@@ -14,7 +18,7 @@ const pageRangeText = document.getElementById('page-range');
 const loader = document.getElementById('loader');
 const statTotal = document.getElementById('stat-total');
 const statActive = document.getElementById('stat-active');
-const statInactive = document.getElementById('stat-inactive');
+const statOther = document.getElementById('stat-inactive');
 
 // Initialization
 document.addEventListener('DOMContentLoaded', () => {
@@ -28,9 +32,14 @@ async function fetchStats() {
     try {
         const response = await fetch(`${API_BASE_URL}/companies/summary`);
         const data = await response.json();
+        
         statTotal.textContent = data.TOTAL || 0;
         statActive.textContent = data.ACTIVE || 0;
-        statInactive.textContent = data.INACTIVE || 0;
+        
+        // Count everything else as "Other"
+        const otherCount = data.TOTAL - (data.ACTIVE || 0);
+        statOther.textContent = otherCount || 0;
+        
     } catch (err) {
         console.error('Error fetching stats:', err);
     }
@@ -45,17 +54,24 @@ async function fetchCompanies() {
         const params = new URLSearchParams({
             page: currentPage,
             limit: limit,
-            search: searchQuery
+            search: searchQuery,
+            status: statusFilter,
+            state: stateFilter
         });
 
         const response = await fetch(`${API_BASE_URL}/companies?${params.toString()}`);
         const result = await response.json();
         
+        if (result.error) {
+            tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--danger);">${result.error}</td></tr>`;
+            return;
+        }
+
         renderTable(result.data);
         updatePagination(result.pagination);
     } catch (err) {
         console.error('Error fetching companies:', err);
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--danger);">Error loading data. Is the backend running?</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--danger);">Server error. Please check if the backend is running.</td></tr>';
     } finally {
         loader.style.display = 'none';
         lucide.createIcons();
@@ -71,13 +87,14 @@ function renderTable(companies) {
 
     companies.forEach(company => {
         const tr = document.createElement('tr');
-        const statusClass = company.STATUS?.toUpperCase() === 'ACTIVE' ? 'badge-active' : 'badge-inactive';
+        const statusVal = company.STATUS?.trim() || 'N/A';
+        const statusClass = statusVal.toUpperCase() === 'ACTIVE' ? 'badge-active' : 'badge-inactive';
         
         tr.innerHTML = `
             <td style="font-family: monospace; color: var(--primary-color);">${company.CIN}</td>
             <td style="font-weight: 500;">${company.COMPANY_NAME}</td>
-            <td>${company.ROC || 'N/A'}</td>
-            <td><span class="badge ${statusClass}">${company.STATUS || 'N/A'}</span></td>
+            <td>${company.STATE || company.ROC || 'N/A'}</td>
+            <td><span class="badge ${statusClass}">${statusVal}</span></td>
             <td>${company.REGISTRATION_ID ? new Date(company.REGISTRATION_ID).toLocaleDateString() : 'N/A'}</td>
             <td style="text-align: right;">₹${(company.PAID_UP_CAPITAL || 0).toLocaleString()}</td>
         `;
@@ -100,12 +117,30 @@ function updatePagination(pagination) {
 
 // Event Listeners
 let searchTimeout;
+
+const triggerSearch = () => {
+    currentPage = 1;
+    fetchCompanies();
+};
+
 searchInput.addEventListener('input', (e) => {
     clearTimeout(searchTimeout);
     searchTimeout = setTimeout(() => {
         searchQuery = e.target.value.trim();
-        currentPage = 1;
-        fetchCompanies();
+        triggerSearch();
+    }, 500);
+});
+
+statusSelector.addEventListener('change', (e) => {
+    statusFilter = e.target.value;
+    triggerSearch();
+});
+
+stateInput.addEventListener('input', (e) => {
+    clearTimeout(searchTimeout);
+    searchTimeout = setTimeout(() => {
+        stateFilter = e.target.value.trim();
+        triggerSearch();
     }, 500);
 });
 

@@ -26,25 +26,43 @@
         </header>
 
         <!-- Summary Statistics -->
-        <section class="summary-cards">
+        <section class="summary-cards" id="summary-section">
             <div class="card">
                 <div class="card-label">Total Companies</div>
                 <div class="card-value" id="stat-total">--</div>
             </div>
+            <!-- Dynamic stats will be injected by app.js if needed or static ones updated -->
             <div class="card">
                 <div class="card-label">Active Companies</div>
                 <div class="card-value" id="stat-active" style="color: var(--success);">--</div>
             </div>
             <div class="card">
-                <div class="card-label">Inactive Companies</div>
-                <div class="card-value" id="stat-inactive" style="color: var(--danger);">--</div>
+                <div class="card-label">Other Statuses</div>
+                <div class="card-value" id="stat-inactive" style="color: var(--warning);">--</div>
             </div>
         </section>
 
         <!-- Search & Filters -->
-        <div class="search-container">
-            <i data-lucide="search" class="search-icon"></i>
-            <input type="text" id="search-input" class="search-input" placeholder="Search by CIN or Company Name...">
+        <div class="filters-bar" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
+            <!-- Main Search -->
+            <div class="search-container" style="max-width: 100%; margin-bottom: 0;">
+                <i data-lucide="search" class="search-icon"></i>
+                <input type="text" id="search-input" class="search-input" placeholder="Search by CIN or Company Name...">
+            </div>
+            <!-- Status Filter -->
+            <div class="search-container" style="max-width: 100%; margin-bottom: 0;">
+                <select id="status-filter" class="search-input" style="padding-left: 1rem; appearance: none; cursor: pointer;">
+                    <option value="">All Statuses</option>
+                    <option value="Active">Active</option>
+                    <option value="Strike Off">Strike Off</option>
+                    <option value="Dormant">Dormant</option>
+                    <option value="Under Liquidation">Under Liquidation</option>
+                </select>
+            </div>
+            <!-- State Filter -->
+            <div class="search-container" style="max-width: 100%; margin-bottom: 0;">
+                <input type="text" id="state-filter" class="search-input" placeholder="Filter by State (Delhi...)" style="padding-left: 1rem;">
+            </div>
         </div>
 
         <!-- Table Display -->
@@ -54,7 +72,7 @@
                     <tr>
                         <th style="width: 200px;">CIN</th>
                         <th>Company Name</th>
-                        <th>ROC</th>
+                        <th>State</th>
                         <th>Status</th>
                         <th>Registration Date</th>
                         <th>Paid Up Capital</th>
@@ -78,18 +96,6 @@
                     <button class="btn" id="next-page">Next <i data-lucide="chevron-right" style="width: 16px;"></i></button>
                 </div>
             </div>
-        </div>
-    </div>
-
-    <!-- Detail View Overlay -->
-    <div id="overlay" class="overlay"></div>
-    <div id="detail-modal" class="detail-modal">
-        <div class="modal-header">
-            <h2 id="modal-title">Company Details</h2>
-            <button class="btn-close" id="close-modal"><i data-lucide="x"></i></button>
-        </div>
-        <div class="modal-content" id="modal-content">
-            <!-- Details injected by JS -->
         </div>
     </div>
 

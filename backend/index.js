@@ -11,42 +11,64 @@ const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/filesure_d
 app.use(cors());
 app.use(express.json());
 
+// Database Connection with Error Handling
+mongoose.connect(MONGO_URI)
+  .then(() => console.log('Connected to MongoDB'))
+  .catch(err => {
+    console.error('MongoDB connection error:', err);
+  });
+
+// Helper to check DB connection status
+const checkDBConnection = (req, res, next) => {
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({ 
+      error: "Database connection failed", 
+      message: "Please ensure MongoDB is running on localhost:27017" 
+    });
+  }
+  next();
+};
+
 // MongoDB Schema
 const companySchema = new mongoose.Schema({
-  CIN: { type: String, unique: true, required: true },
-  COMPANY_NAME: { type: String, required: true },
-  ROC: String,
+  CIN: { type: String, unique: true },
+  COMPANY_NAME: String,
+  STATUS: String,
+  STATE: String, // mapped from ROC/State
   REGISTRATION_ID: Date,
   MANAGEMENT_EMAIL: String,
-  STATUS: String,
+  is_email_valid: Boolean,
   PAID_UP_CAPITAL: Number,
-  LAST_FILING_DATE: Date,
-  ADDRESS: String
+  LAST_FILING_DATE: Date
 });
 
 const Company = mongoose.model('Company', companySchema);
 
-// Connection
-mongoose.connect(MONGO_URI)
-  .then(() => console.log('Connected to MongoDB'))
-  .catch(err => console.error('MongoDB connection error:', err));
-
-// Endpoints
-
 /**
  * GET /companies
- * Fetch list of companies with optional search and pagination.
+ * Fetch list of companies with optional search, status, state filters and pagination.
  */
-app.get('/companies', async (req, res) => {
+app.get('/companies', checkDBConnection, async (req, res) => {
   try {
-    const { search, page = 1, limit = 10 } = req.query;
+    const { search, status, state, page = 1, limit = 10 } = req.query;
     const query = {};
 
+    // Search by CIN or Name
     if (search) {
       query.$or = [
         { CIN: { $regex: search, $options: 'i' } },
         { COMPANY_NAME: { $regex: search, $options: 'i' } }
       ];
+    }
+
+    // Filter by Status (Exact but case-insensitive)
+    if (status) {
+      query.STATUS = { $regex: new RegExp(`^${status}$`, 'i') };
+    }
+
+    // Filter by State (Regex search)
+    if (state) {
+      query.STATE = { $regex: state, $options: 'i' };
     }
 
     const skip = (parseInt(page) - 1) * parseInt(limit);
@@ -73,11 +95,11 @@ app.get('/companies', async (req, res) => {
 
 /**
  * GET /companies/summary
- * Fetch summary statistics (Active Companies vs Inactive Companies).
+ * Fetch summary statistics grouped by actual status values.
  */
-app.get('/companies/summary', async (req, res) => {
+app.get('/companies/summary', checkDBConnection, async (req, res) => {
   try {
-    const summary = await Company.aggregate([
+    const stats = await Company.aggregate([
       {
         $group: {
           _id: "$STATUS",
@@ -86,18 +108,11 @@ app.get('/companies/summary', async (req, res) => {
       }
     ]);
 
-    // Reshape summary for easier frontend consumption
-    const result = {
-      ACTIVE: 0,
-      INACTIVE: 0,
-      TOTAL: 0
-    };
-
-    summary.forEach(item => {
-        if (item._id) {
-            result[item._id.toUpperCase()] = item.count;
-            result.TOTAL += item.count;
-        }
+    const result = { TOTAL: 0 };
+    stats.forEach(item => {
+        const label = item._id ? item._id.toUpperCase().replace(/\s+/g, '_') : 'UNKNOWN';
+        result[label] = item.count;
+        result.TOTAL += item.count;
     });
 
     res.json(result);
@@ -111,7 +126,7 @@ app.get('/companies/summary', async (req, res) => {
  * GET /companies/:id
  * Fetch a single company by its CIN.
  */
-app.get('/companies/:id', async (req, res) => {
+app.get('/companies/:id', checkDBConnection, async (req, res) => {
   try {
     const company = await Company.findOne({ CIN: req.params.id });
     if (!company) {
